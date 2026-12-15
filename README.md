@@ -1,58 +1,202 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+<div align="center">
+  <img src="./public/assets/logo.png" alt="Logo TK Telkom Mojokerto — Sistem DIGIT" width="220" />
+  <h1>Sistem DIGIT</h1>
+  <p><strong>Web Monitoring Perkembangan dan Portofolio Murid TK Telkom Mojokerto</strong></p>
+  <p><em>Implementasi Paradigma Object Oriented · Arsitektur 6 Data Store Terpadu</em></p>
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+  <!-- Badges -->
+  <p>
+    <img src="https://img.shields.io/badge/Laravel-13+-FF2D20?logo=laravel&logoColor=white" alt="Laravel 13+" />
+    <img src="https://img.shields.io/badge/PHP-8.3+-777BB4?logo=php&logoColor=white" alt="PHP 8.3+" />
+    <img src="https://img.shields.io/badge/MySQL-6_Data_Store-4479A1?logo=mysql&logoColor=white" alt="MySQL 6 Data Store" />
+    <img src="https://img.shields.io/badge/TailwindCSS-4.0-06B6D4?logo=tailwindcss&logoColor=white" alt="Tailwind CSS 4" />
+    <img src="https://img.shields.io/badge/Vite-8.0-646CFF?logo=vite&logoColor=white" alt="Vite 8" />
+    <img src="https://img.shields.io/badge/PHPUnit-12%2F12_Passed-15734E?logo=phpunit&logoColor=white" alt="PHPUnit Verified" />
+  </p>
+</div>
 
-## About Laravel
+---
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## 📖 Daftar Isi
+1. [Tentang Proyek](#-tentang-proyek)
+2. [Fitur Utama](#-fitur-utama)
+3. [Arsitektur & Teknologi](#-arsitektur--teknologi)
+4. [Struktur Folder](#-struktur-folder)
+5. [Panduan Instalasi](#-panduan-instalasi-development-mode)
+6. [Alur Penggunaan Aplikasi (User Flow)](#-alur-penggunaan-aplikasi-user-flow)
+7. [Tim Pengembang](#-tim-pengembang)
+8. [Roadmap](#-roadmap-pengembangan)
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+---
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## 📌 Tentang Proyek
 
-## Learning Laravel
+**Sistem DIGIT** adalah portal web resmi monitoring tumbuh kembang dan portofolio murid untuk **TK Telkom Mojokerto** (di bawah Yayasan Pendidikan Telkom). Aplikasi ini dibangun untuk mendigitalisasi pencatatan akademik harian yang sebelumnya tersebar secara manual menjadi satu ekosistem terpadu, transparan, dan terverifikasi.
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+Dirancang dengan **paradigma Object Oriented (MVC)** menggunakan **Laravel 13** dan skema basis data **MySQL 6 Data Store (`D1`–`D6`)**, Sistem DIGIT menghubungkan empat peran pengguna (**Admin Sekolah**, **Guru Kelas**, **Orang Tua / Wali**, dan **Kepala Sekolah**) dalam satu alur kendali mutu berlapis—memastikan setiap catatan perkembangan, karya anak, dan rapor semester telah ditinjau Kepala Sekolah sebelum tampil kepada orang tua murid.
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+---
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+## ✨ Fitur Utama
 
-## Agentic Development
+### 🔐 1. Autentikasi Aman & Role-Based Access Control (4 Peran)
+Isolasi hak akses ditegakkan langsung di sisi server melalui `DigitAuthMiddleware` dan `DigitScope` untuk 4 peran (`role_id` 1–4):
+- **Admin Sekolah:** CRUD akun pengguna, persetujuan/penolakan pendaftar `pending`, pembukaan kunci akun (*unlock*), *Last-Active-Admin Guard*, dan CRUD data induk seluruh siswa (dengan *Delete Guard* 4 tabel akademik `D3`–`D6`).
+- **Guru Kelas:** Ruang kerja terisolasi per kelas aktif pilihan (`TK A` / `TK B`) untuk absensi, observasi perkembangan, kegiatan, portofolio karya, diskusi, dan penyusunan draft rapor.
+- **Orang Tua / Wali:** Registrasi mandiri tervalidasi NIS + tanggal lahir anak, akses *read-only* khusus anak terhubung untuk data berstatus `approved`, diskusi portofolio, *Student Presence Pass*, dan cetak rapor PDF.
+- **Kepala Sekolah:** Pemantauan seluruh kelas, verifikasi ketat item berstatus `pending` (*Setujui* / *Minta Revisi* dengan catatan wajib), serta pembuatan 6 jenis Laporan Umum Sekolah.
+- Dilengkapi proteksi **Bcrypt 12 rounds**, wajib ganti sandi (`must_change_password`), *Same-Origin Session Cookie + CSRF*, dan **lockout otomatis 15 menit (HTTP 423)** setelah 3× gagal login.
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+### 🌱 2. Observasi 7 Aspek Perkembangan & Absensi Harian
+- **7 Aspek Baku PAUD:** *Agama & Moral*, *Kognitif*, *Bahasa*, *Motorik Kasar*, *Motorik Halus*, *Sosial-Emosional*, dan *Seni*.
+- **Absensi Satuan & Batch Roll-Call:** Pencatatan status *Hadir*, *Izin*, *Sakit*, dan *Alpha* dengan proteksi kunci unik komposit (`student_id` + `attendance_date`) anti-duplikasi.
+- **Kendali Mutu Otomatis:** Setiap perubahan catatan perkembangan atau portofolio oleh guru otomatis mereset status ke `pending` agar ditinjau ulang oleh Kepala Sekolah.
 
-```bash
-composer require laravel/boost --dev
+### 🎨 3. Portofolio Karya Anak & Diskusi 2 Arah (Split Lightbox)
+- **Target Fleksibel (XOR):** Karya portofolio (`JPG`, `PNG`, `WebP` maks. `5 MB`) dapat ditautkan secara eksklusif ke satu siswa tertentu atau satu kelas.
+- **Utas Diskusi 2 Arah:** Guru dan Orang Tua dapat berdiskusi langsung pada karya yang telah berstatus `approved` dalam antarmuka *Split Lightbox* dengan normalisasi balasan berutas (hingga 10 tingkat).
 
-php artisan boost:install
+### 📄 4. Rapor Semester Digital & 6 Laporan Umum Sekolah (PDF A4)
+- **Rapor Semester:** Penilaian integer skala `1–10` untuk 7 aspek perkembangan disertai *snapshot* otomatis rekap absensi, catatan perkembangan, dan portofolio semester (*Ganjil* Jul–Des / *Genap* Jan–Jun).
+- **Cetak PDF A4 Siap Cetak:** Tersedia pratinjau dan cetak PDF A4 langsung dari browser untuk Rapor Semester Anak serta **6 jenis Laporan Umum Sekolah** (*Ringkasan Sekolah*, *Data Siswa*, *Absensi*, *Perkembangan*, *Kegiatan*, dan *Portofolio*) dengan filter periode tanggal.
+
+---
+
+## 🛠️ Arsitektur & Teknologi
+
+Proyek ini menggunakan *stack* web *client–server* modern yang teruji otomatis:
+
+- **Backend Framework:** [Laravel ^13.17](https://laravel.com/) (`PHP ^8.3`) — Arsitektur MVC dengan 10 Controller API & Halaman, Middleware RBAC, dan single initial loader `/api/bootstrap`.
+- **Database:** [MySQL](https://www.mysql.com/) (`digit_tk_6ds`) — Skema **6 Data Store** terintegrasi (`users`, `students`, `development`, `attendance`, `activity_portfolios`, `student_reports`) dengan integritas Foreign Key (`RESTRICT` / `SET NULL`) serta kolom JSON terstruktur (`guardians`, `comments`, `scores`, `snapshot`).
+- **Frontend & Styling:** Blade Templates (18 halaman), Vanilla JavaScript modular, [Tailwind CSS v4](https://tailwindcss.com/), CSS Design Tokens (*Telkom Crimson + Warm Porcelain*), dan [Vite 8](https://vite.dev/).
+- **Tipografi:** Kombinasi font **Bricolage Grotesque** (display) dan **Figtree** (UI/body).
+- **Pengujian Otomatis:** [PHPUnit ^12.5](https://phpunit.de/) — **12/12 Feature Tests lulus (171 assertions)** mencakup autentikasi, lockout, RBAC lintas peran, verifikasi ketat, komentar, rapor, dan delete guard.
+
+---
+
+## 📂 Struktur Folder
+
+```text
+📦 digit-6ds
+ ┣ 📂 app
+ ┃ ┣ 📂 Http
+ ┃ ┃ ┣ 📂 Controllers
+ ┃ ┃ ┃ ┣ 📂 Api              # 9 REST JSON API Controller (Auth, Account, Student, Attendance, Development, Activity, Portfolio, Comment, StudentReport)
+ ┃ ┃ ┃ ┗ 📜 PageController.php # Routing 18 halaman Blade & proteksi peran
+ ┃ ┃ ┗ 📂 Middleware         # DigitAuthMiddleware (Sesi, Status Aktif & RBAC)
+ ┃ ┣ 📂 Models               # 6 Eloquent Model merepresentasikan D1–D6
+ ┃ ┗ 📂 Support              # DigitScope (Isolasi data per peran, kelas & wali)
+ ┣ 📂 database
+ ┃ ┣ 📂 migrations           # Skema 6 Data Store (core & academic tables)
+ ┃ ┗ 📂 seeders              # DatabaseSeeder data awal sekolah & sampel
+ ┣ 📂 public
+ ┃ ┣ 📂 assets               # Logo Telkom Schools, ilustrasi hero & foto gerbang TK
+ ┃ ┣ 📂 css                  # Design tokens (tokens.css), layout, komponen & print A4
+ ┃ ┗ 📂 js                   # 17 modul JavaScript client-side (dashboard, absensi, portofolio, rapor, dll.)
+ ┣ 📂 resources
+ ┃ ┗ 📂 views/pages          # 18 halaman Blade (Landing, Login, Register & Dashboard 4 Peran)
+ ┣ 📂 routes
+ ┃ ┗ 📜 web.php              # Definisi rute halaman & 41 endpoint JSON API
+ ┣ 📂 tests
+ ┃ ┗ 📂 Feature              # DigitWorkflowTest.php (12 skenario end-to-end, 171 assertions)
+ ┣ 📜 .env.example           # Template konfigurasi environment & database MySQL
+ ┣ 📜 composer.json          # Dependensi PHP/Laravel & script automation
+ ┗ 📜 package.json           # Dependensi Tailwind CSS v4 & Vite 8
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+---
 
-## Contributing
+## 🚀 Panduan Instalasi (Development Mode)
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+Pastikan di perangkat lokal sudah terpasang **PHP >= 8.3**, **Composer**, **MySQL**, dan **Node.js >= 18** (atau gunakan **Laravel Herd**).
 
-## Code of Conduct
+1. **Clone repositori pada branch `digit-6ds`:**
+   ```bash
+   git clone -b digit-6ds https://github.com/qerrald/DIGIT.git digit-6ds
+   ```
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+2. **Masuk ke direktori proyek:**
+   ```bash
+   cd digit-6ds
+   ```
 
-## Security Vulnerabilities
+3. **Install dependensi PHP & Frontend:**
+   ```bash
+   composer install
+   npm install
+   ```
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+4. **Konfigurasi Environment (`.env`) & Generate App Key:**
+   ```bash
+   cp .env.example .env
+   php artisan key:generate
+   ```
+   Sesuaikan koneksi MySQL pada file `.env`:
+   ```env
+   DB_CONNECTION=mysql
+   DB_HOST=127.0.0.1
+   DB_PORT=3306
+   DB_DATABASE=digit_tk_6ds
+   DB_USERNAME=root
+   DB_PASSWORD=
+   ```
 
-## License
+5. **Buat database MySQL `digit_tk_6ds`, jalankan migrasi, seeder, dan storage link:**
+   ```bash
+   php artisan migrate --seed
+   php artisan storage:link
+   ```
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+6. **Build aset frontend & jalankan server lokal:**
+   ```bash
+   npm run build
+   php artisan serve
+   ```
+   Akses aplikasi melalui browser pada [http://127.0.0.1:8000](http://127.0.0.1:8000) (atau `http://digit-6ds.test` jika menggunakan Laravel Herd).
+
+7. **Jalankan pengujian otomatis (opsional):**
+   ```bash
+   php artisan test
+   ```
+
+---
+
+## 🔄 Alur Penggunaan Aplikasi (User Flow)
+
+1. **Portal Publik & Registrasi:** Pengguna mengunjungi Landing Page TK Telkom Mojokerto, lalu masuk melalui `/login` atau melakukan registrasi mandiri `/daftar` (status awal `pending`, dengan validasi NIS + tanggal lahir untuk Orang Tua).
+2. **Aktivasi & Data Induk (Admin Sekolah):** Admin menyetujui akun pendaftar pada `/kelola-akun`, mengelola pemetaan wali siswa (JSON `guardians`), dan mengatur data induk murid di `/data-siswa`.
+3. **Pencatatan Harian (Guru Kelas):** Guru memilih kelas aktif (`TK A` / `TK B`), lalu mengisi absensi harian/batch (`/absensi`), mencatat observasi 7 aspek (`/perkembangan`), agenda kegiatan (`/kegiatan`), mengunggah foto karya (`/portofolio`), dan menyusun draft rapor (`/laporan-guru`).
+4. **Verifikasi Kendali Mutu (Kepala Sekolah):** Kepala Sekolah meninjau antrean item berstatus `pending`, kemudian memilih **Setujui (`approved`)** atau **Minta Revisi (`revision`)** beserta catatan perbaikan wajib.
+5. **Transparansi & Pelaporan (Orang Tua & Kepala Sekolah):** Orang Tua memantau kehadiran, perkembangan, berdiskusi pada karya anak yang telah `approved`, serta mencetak **Rapor Semester PDF A4** (`/laporan-ortu`), sementara Kepala Sekolah dapat mencetak **6 Laporan Umum Sekolah** (`/laporan`).
+
+---
+
+## 👥 Tim Pengembang
+
+Proyek ini disusun untuk mata kuliah **Rekayasa Perangkat Lunak (`CBK3FAB3`)** — Kelas **IT-07-02**, Program Studi Teknologi Informasi, Fakultas Informatika, **Universitas Telkom Surabaya (2026)**:
+
+| No | Nama Lengkap | NIM |
+| :-: | :--- | :--- |
+| 1 | **Gerrald Asher Kristiawan** | `103092400085` |
+| 2 | **Dirga Raya Firnanda** | `103092400070` |
+| 3 | **Yohanes Setiawan** | `103092400028` |
+| 4 | **Sungging Chandra Darmawan** | `103092400072` |
+| 5 | **Mochammad Fikry Adhim** | `103092400008` |
+
+---
+
+## 🗺️ Roadmap Pengembangan
+
+- [x] **Autentikasi Aman & RBAC 4 Peran:** Lockout 3×/15 menit, *Last-Active-Admin Guard*, dan isolasi akses `DigitScope`.
+- [x] **Arsitektur 6 Data Store MySQL:** Integrasi penuh tabel `D1`–`D6` dengan validasi Foreign Key & JSON terstruktur.
+- [x] **Verifikasi Berlapis & Cetak PDF A4:** Alur `draft` → `pending` → `approved` / `revision`, Rapor Semester, dan 6 Laporan Umum.
+- [x] **Pengujian Otomatis PHPUnit:** 12 skenario *Feature Test* (171 assertions) lulus penuh.
+- [ ] **Notifikasi Real-Time / WhatsApp Gateway:** Pemberitahuan otomatis ke orang tua saat catatan atau rapor anak disetujui.
+- [ ] **Ekspor Rekap Excel (`.xlsx`):** Unduh rekap absensi dan laporan sekolah dalam format spreadsheet.
+- [ ] **Dukungan Multi-Tahun Ajaran & Kenaikan Kelas:** Fitur arsip semester dan migrasi kelas otomatis antar tahun ajaran.
+
+---
+<div align="center">
+  <i>Dikembangkan untuk mendukung transparansi tumbuh kembang dan portofolio murid TK Telkom Mojokerto 🇮🇩</i><br>
+  <b>© 2026 Tim Sistem DIGIT — IT-07-02 · Universitas Telkom Surabaya.</b>
+</div>
