@@ -1,6 +1,7 @@
 <div align="center">
   <img src="./public/assets/logo.png" alt="Logo TK Telkom Mojokerto — Sistem DIGIT" width="220" />
-  <h1>Sistem DIGIT</h1>
+  <img src="https://github.com/user-attachments/assets/aa45e359-a80f-43d5-8548-c14c3559bb2c" width="190" />
+  <h1>DIGIT — Monitoring Perkembangan Anak</h1>
   <p><strong>Web Monitoring Perkembangan dan Portofolio Murid TK Telkom Mojokerto</strong></p>
   <p><em>Implementasi Paradigma Object Oriented · Arsitektur 6 Data Store Terpadu</em></p>
 
