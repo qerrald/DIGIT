@@ -62,7 +62,7 @@ function render() {
 function formDev(r) {
   var baru = !r.development_id;
   bukaForm(baru ? 'Catatan perkembangan baru' : 'Ubah catatan perkembangan', [
-    { name: 'student_id', label: 'Siswa', type: 'select', options: opsiSiswa(), blank: 'Pilih siswa', required: true },
+    { name: 'student_id', label: 'Siswa', type: 'select', options: opsiSiswa(r.student_id), blank: 'Pilih siswa', required: true },
     { name: 'record_date', label: 'Tanggal pengamatan', type: 'date', required: true },
     { name: 'development_aspect', label: 'Aspek perkembangan', type: 'chips', options: ASPEK.map(function (a) { return [a, a]; }), required: true },
     { name: 'assessment', label: 'Catatan pengamatan', type: 'textarea', required: true, placeholder: 'Tuliskan perilaku, pencapaian, atau stimulasi yang diamati...', hint: 'Setelah disimpan, catatan menunggu verifikasi Kepala Sekolah sebelum tampil ke orang tua.' }

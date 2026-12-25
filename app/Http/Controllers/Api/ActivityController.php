@@ -47,16 +47,22 @@ class ActivityController extends Controller
         if ($name === '' || $date === '') {
             return response()->json(['message' => 'Nama kegiatan dan tanggal kegiatan wajib diisi.'], 422);
         }
+        if (mb_strlen($name) > 150) {
+            return response()->json(['message' => 'Nama kegiatan maksimal 150 karakter.'], 422);
+        }
+        if (!DigitScope::isValidDate($date)) {
+            return response()->json(['message' => 'Format tanggal kegiatan tidak valid.'], 422);
+        }
 
+        $isNew = $act === null;
         $attrs = [
             'record_type' => ActivityPortfolio::TYPE_ACTIVITY,
             'title' => $name,
             'activity_date' => $date,
             'description' => $desc,
-            'class_name' => $actor->teacher_class,
+            'class_name' => $isNew ? $actor->teacher_class : ($act->class_name ?? ''),
         ];
 
-        $isNew = $act === null;
         if ($isNew) {
             $act = ActivityPortfolio::create(array_merge($attrs, ['created_by' => $actor->user_id]));
         } else {

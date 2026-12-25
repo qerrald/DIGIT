@@ -79,7 +79,7 @@ function formPor(p) {
     { name: 'title', label: 'Judul karya', required: true, placeholder: 'Contoh: Kolase daun kering' },
     { name: 'description', label: 'Cerita singkat karya', type: 'textarea', placeholder: 'Ceritakan proses belajar atau pencapaian anak...' },
     { name: 'target', label: 'Ditujukan untuk', type: 'segmented', options: [['student', 'Satu siswa'], ['class', 'Satu kelas']], required: true },
-    { name: 'student_id', label: 'Siswa', type: 'select', options: opsiSiswa(), blank: 'Pilih siswa', required: true, when: { field: 'target', values: ['student'] } },
+    { name: 'student_id', label: 'Siswa', type: 'select', options: opsiSiswa(p.student_id), blank: 'Pilih siswa', required: true, when: { field: 'target', values: ['student'] } },
     { name: 'class_name', label: 'Kelas', type: 'select', options: (U.role_id === 2 ? [kelasGuru()] : daftarKelas()).filter(Boolean).map(function (k) { return [k, k]; }), blank: 'Pilih kelas', required: true, when: { field: 'target', values: ['class'] } },
     { name: 'file', label: baru ? 'Foto karya' : 'Ganti foto karya (opsional)', type: 'file', required: baru, hint: 'Format JPG, PNG, atau WebP (maks 5 MB). Setelah disimpan, karya menunggu verifikasi Kepala Sekolah.' }
   ], nilai, function (d) {

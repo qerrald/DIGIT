@@ -214,7 +214,7 @@ function render() {
 
   var pendingDev = db.development.filter(function (d) { return d.verification_status === 'pending' && (U.role_id !== 2 || scopedIds.indexOf(d.student_id) >= 0); }).length;
   var pendingPor = db.portfolios.filter(function (p) { return p.verification_status === 'pending' && (U.role_id !== 2 || (p.student_id && scopedIds.indexOf(p.student_id) >= 0) || p.class_name === kelasGuru()); }).length;
-  var pendingRep = (db.student_reports || []).filter(function (r) { return r.status === 'pending' && (U.role_id !== 2 || r.class_name === kelasGuru()); }).length;
+  var pendingRep = (db.student_reports || []).filter(function (r) { return r.status === 'pending' && (U.role_id !== 2 || scopedIds.indexOf(r.student_id) >= 0); }).length;
   var menunggu = pendingDev + pendingPor + pendingRep;
 
   set('n-siswa', scopedIds.length);

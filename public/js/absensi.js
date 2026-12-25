@@ -92,7 +92,7 @@ function render() {
 function formAtt(r) {
   var baru = !r.attendance_id;
   bukaForm(baru ? 'Catat absensi siswa' : 'Ubah absensi', [
-    { name: 'student_id', label: 'Siswa', type: 'select', options: opsiSiswa(), blank: 'Pilih siswa', required: true },
+    { name: 'student_id', label: 'Siswa', type: 'select', options: opsiSiswa(r.student_id), blank: 'Pilih siswa', required: true },
     { name: 'attendance_date', label: 'Tanggal', type: 'date', required: true },
     { name: 'attendance_status', label: 'Status kehadiran', type: 'segmented', options: Object.keys(L.attendance_status).map(function (k) { return [k, L.attendance_status[k]]; }), required: true },
     { name: 'notes', label: 'Keterangan', placeholder: 'Contoh: Demam, izin acara keluarga' }

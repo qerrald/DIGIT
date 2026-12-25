@@ -53,7 +53,10 @@ class DevelopmentController extends Controller
         if (!$student) {
             return response()->json(['message' => 'Siswa tidak ditemukan pada kelas aktif Anda.'], 422);
         }
-        if ($recordDate === '' || $recordDate > now()->toDateString()) {
+        if ($recordDate === '' || !DigitScope::isValidDate($recordDate)) {
+            return response()->json(['message' => 'Format tanggal pengamatan tidak valid.'], 422);
+        }
+        if ($recordDate > now()->toDateString()) {
             return response()->json(['message' => 'Tanggal pengamatan tidak boleh di masa depan.'], 422);
         }
         if (!in_array($aspect, DigitScope::ASPECTS, true)) {

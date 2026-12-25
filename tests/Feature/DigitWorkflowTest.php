@@ -537,4 +537,355 @@ class DigitWorkflowTest extends TestCase
         $act = ActivityPortfolio::activities()->findOrFail($actId);
         $this->assertSame('Senam Ceria Pagi TK A', $act->title);
     }
+
+    public function test_regression_rejected_parent_guardian_detached_and_pending_hidden_from_staff(): void
+    {
+        $this->postJson('/api/auth/register', [
+            'role_id' => 3,
+            'full_name' => 'Calon Wali Bima',
+            'username' => 'calon.bima',
+            'email' => 'calon.bima@tk-telkom.local',
+            'password' => 'rahasia123',
+            'password2' => 'rahasia123',
+            'nis' => '1002',
+            'dob' => '2020-07-02',
+            'relationship' => 'father',
+        ])->assertStatus(201);
+
+        $pendingParent = User::where('username', 'calon.bima')->firstOrFail();
+
+        /* Guru & Kepsek tidak melihat wali yang masih berstatus pending */
+        $guru = User::findOrFail(2);
+        $guru->update(['teacher_class' => 'TK A']);
+        $guruBoot = $this->actingAs($guru)->getJson('/api/bootstrap')->assertStatus(200)->json();
+        $guruGuardianUids = collect($guruBoot['student_guardians'])->pluck('user_id')->all();
+        $this->assertNotContains($pendingParent->user_id, $guruGuardianUids);
+
+        /* Admin menolak pendaftaran -> relasi wali otomatis dilepas dari D2 students.guardians */
+        $admin = User::findOrFail(1);
+        $this->actingAs($admin)
+            ->postJson('/api/accounts/' . $pendingParent->user_id . '/status', ['status' => 'rejected'])
+            ->assertStatus(200);
+
+        $this->assertFalse(Student::findOrFail(2)->hasGuardian((int) $pendingParent->user_id));
+    }
+
+    public function test_regression_invalid_dates_and_oversized_strings_return_422(): void
+    {
+        $admin = User::findOrFail(1);
+        $guru = User::findOrFail(2);
+        $guru->update(['teacher_class' => 'TK A']);
+
+        /* Tanggal kalender tidak valid -> 422 (bukan 500) */
+        $this->postJson('/api/auth/register', [
+            'role_id' => 3,
+            'full_name' => 'Wali Tanggal Salah',
+            'username' => 'wali.salah',
+            'email' => 'wali.salah@tk-telkom.local',
+            'password' => 'rahasia123',
+            'password2' => 'rahasia123',
+            'nis' => '1002',
+            'dob' => '2020-02-31',
+            'relationship' => 'mother',
+        ])->assertStatus(422);
+
+        $this->actingAs($admin)->postJson('/api/students', [
+            'full_name' => 'Siswa Tanggal Salah',
+            'student_number' => '9901',
+            'class_name' => 'TK A',
+            'birth_date' => '2020-02-31',
+            'gender' => 'male',
+            'status' => 'active',
+        ])->assertStatus(422);
+
+        $this->actingAs($admin)->postJson('/api/students', [
+            'full_name' => 'Siswa NIS Kepanjangan',
+            'student_number' => str_repeat('9', 31),
+            'class_name' => 'TK A',
+            'birth_date' => '2020-05-10',
+            'gender' => 'male',
+            'status' => 'active',
+        ])->assertStatus(422);
+
+        $this->actingAs($guru)->postJson('/api/development', [
+            'student_id' => 1,
+            'record_date' => '2020-99-99',
+            'development_aspect' => 'Bahasa',
+            'assessment' => 'Tes tanggal salah',
+        ])->assertStatus(422);
+
+        $this->actingAs($guru)->postJson('/api/attendance', [
+            'student_id' => 1,
+            'attendance_date' => '2020-02-30',
+            'attendance_status' => 'present',
+            'notes' => '',
+        ])->assertStatus(422);
+
+        $this->actingAs($guru)->postJson('/api/attendance', [
+            'student_id' => 1,
+            'attendance_date' => now()->toDateString(),
+            'attendance_status' => 'present',
+            'notes' => str_repeat('a', 256),
+        ])->assertStatus(422);
+
+        $this->actingAs($guru)->postJson('/api/activities', [
+            'activity_name' => 'Kegiatan Tanggal Salah',
+            'activity_date' => 'bukan-tanggal',
+            'description' => '',
+        ])->assertStatus(422);
+
+        $this->actingAs($guru)->postJson('/api/activities', [
+            'activity_name' => str_repeat('x', 151),
+            'activity_date' => now()->toDateString(),
+            'description' => '',
+        ])->assertStatus(422);
+    }
+
+    public function test_regression_comment_reply_to_name_cannot_be_spoofed(): void
+    {
+        Storage::fake('public');
+        $guru = User::findOrFail(2);
+        $guru->update(['teacher_class' => 'TK A']);
+        $ortu = User::findOrFail(3);
+        $kepsek = User::findOrFail(4);
+
+        $porRes = $this->actingAs($guru)->post('/api/portfolios', [
+            'activity_id' => 1,
+            'title' => 'Karya Anti Spoof',
+            'description' => 'Tes komentar',
+            'target' => 'student',
+            'student_id' => 1,
+            'file' => $this->fakePng('spoof.png'),
+        ], ['Accept' => 'application/json'])->assertStatus(201);
+        $pid = $porRes->json('portfolio_id');
+
+        $this->actingAs($kepsek)->postJson("/api/portfolios/{$pid}/verify", ['decision' => 'approved'])->assertStatus(200);
+
+        $c1 = $this->actingAs($ortu)->postJson("/api/portfolios/{$pid}/comments", [
+            'body' => 'Komentar awal ibu',
+        ])->assertStatus(201);
+
+        $c2 = $this->actingAs($guru)->postJson("/api/portfolios/{$pid}/comments", [
+            'body' => 'Balasan guru',
+            'parent_id' => $c1->json('comment_id'),
+            'reply_to_name' => 'Nama Palsu Spoofed',
+        ])->assertStatus(201);
+
+        $por = ActivityPortfolio::portfolios()->findOrFail($pid);
+        $reply = $por->findComment((int) $c2->json('comment_id'));
+        $this->assertNotNull($reply);
+        $this->assertSame('Ibu Sari Dewi', $reply['reply_to_name']);
+    }
+
+    public function test_regression_cross_class_activity_isolation_and_school_wide_preservation(): void
+    {
+        Storage::fake('public');
+        $guru = User::findOrFail(2);
+        $guru->update(['teacher_class' => 'TK A']);
+
+        /* Kegiatan milik TK B tidak boleh dipakai Guru TK A untuk portofolio */
+        $actTkb = ActivityPortfolio::create([
+            'record_type' => ActivityPortfolio::TYPE_ACTIVITY,
+            'class_name' => 'TK B',
+            'created_by' => 2,
+            'title' => 'Khusus TK B',
+            'activity_date' => now()->toDateString(),
+            'description' => 'Agenda TK B',
+        ]);
+
+        $this->actingAs($guru)->post('/api/portfolios', [
+            'activity_id' => $actTkb->id,
+            'title' => 'Coba lintas kelas',
+            'target' => 'student',
+            'student_id' => 1,
+            'file' => $this->fakePng('lintas.png'),
+        ], ['Accept' => 'application/json'])->assertStatus(403);
+
+        /* Kegiatan umum (class_name = '') tidak berubah menjadi TK A saat diedit Guru TK A */
+        $actAll = ActivityPortfolio::create([
+            'record_type' => ActivityPortfolio::TYPE_ACTIVITY,
+            'class_name' => '',
+            'created_by' => 2,
+            'title' => 'Upacara Bersama',
+            'activity_date' => now()->toDateString(),
+            'description' => 'Seluruh sekolah',
+        ]);
+
+        $this->actingAs($guru)->putJson("/api/activities/{$actAll->id}", [
+            'activity_name' => 'Upacara Bersama Diperbarui',
+            'activity_date' => now()->toDateString(),
+            'description' => 'Tetap untuk seluruh kelas',
+        ])->assertStatus(200);
+
+        $this->assertSame('', ActivityPortfolio::activities()->findOrFail($actAll->id)->class_name);
+    }
+
+    public function test_regression_report_snapshot_by_activity_id_class_transfer_and_revision_guard(): void
+    {
+        $admin = User::findOrFail(1);
+        $guru = User::findOrFail(2);
+        $guru->update(['teacher_class' => 'TK A']);
+        $kepsek = User::findOrFail(4);
+        $semester = StudentReportController::currentSemester();
+
+        /* Buat kegiatan di TK B dengan judul SAMA persis seperti kegiatan #1 di TK A ("Mewarnai bersama") */
+        $sameTitleTkb = ActivityPortfolio::create([
+            'record_type' => ActivityPortfolio::TYPE_ACTIVITY,
+            'class_name' => 'TK B',
+            'created_by' => 2,
+            'title' => 'Mewarnai bersama',
+            'activity_date' => now()->toDateString(),
+            'description' => 'Kegiatan TK B saja',
+        ]);
+
+        $scores = [
+            'Agama & Moral' => 8,
+            'Kognitif' => 8,
+            'Bahasa' => 9,
+            'Motorik Kasar' => 8,
+            'Motorik Halus' => 8,
+            'Sosial-Emosional' => 9,
+            'Seni' => 9,
+        ];
+
+        /* Semester kosong wajib ditolak 422 */
+        $this->actingAs($guru)->postJson('/api/reports/draft', [
+            'student_id' => 1,
+            'semester' => '   ',
+            'scores' => $scores,
+        ])->assertStatus(422);
+
+        $this->actingAs($guru)->postJson('/api/reports/submit-class', [
+            'semester' => '',
+        ])->assertStatus(422);
+
+        /* Simpan draft Aisyah & Bima -> snapshot Aisyah tidak boleh membocorkan kegiatan TK B */
+        $r1 = $this->actingAs($guru)->postJson('/api/reports/draft', [
+            'student_id' => 1,
+            'semester' => $semester,
+            'scores' => $scores,
+        ])->assertStatus(200);
+
+        $rep1 = StudentReport::findOrFail($r1->json('report_id'));
+        $snapActIds = collect($rep1->snapshot['activities'] ?? [])->pluck('activity_id')->all();
+        $this->assertNotContains($sameTitleTkb->id, $snapActIds);
+
+        $this->actingAs($guru)->postJson('/api/reports/draft', [
+            'student_id' => 2,
+            'semester' => $semester,
+            'scores' => $scores,
+        ])->assertStatus(200);
+
+        $this->actingAs($guru)->postJson('/api/reports/submit-class', [
+            'semester' => $semester,
+        ])->assertStatus(200);
+
+        /* Kepsek mengembalikan rapor Aisyah untuk revisi */
+        $this->actingAs($kepsek)->postJson("/api/reports/{$rep1->report_id}/verify", [
+            'decision' => 'revision',
+            'revision_note' => 'Periksa kembali nilai kognitif.',
+        ])->assertStatus(200);
+
+        /* Guru TIDAK boleh langsung ajukan ulang sebelum memperbaiki/menyimpan draft */
+        $this->actingAs($guru)->postJson('/api/reports/submit-class', [
+            'semester' => $semester,
+        ])->assertStatus(422);
+
+        /* Setelah Guru menyimpan revisi (status kembali draft), ajukan ulang berhasil */
+        $scores['Kognitif'] = 9;
+        $this->actingAs($guru)->postJson('/api/reports/draft', [
+            'student_id' => 1,
+            'semester' => $semester,
+            'scores' => $scores,
+        ])->assertStatus(200);
+
+        /* Pindahkan siswa #1 dari TK A ke TK B -> draft class_name ikut berpindah & terlihat oleh Guru TK B */
+        $this->actingAs($admin)->postJson('/api/students/1', [
+            'full_name' => 'Aisyah Putri',
+            'student_number' => '1001',
+            'class_name' => 'TK B',
+            'birth_date' => '2020-03-14',
+            'gender' => 'female',
+            'status' => 'active',
+        ])->assertStatus(200);
+
+        $this->assertSame('TK B', StudentReport::findOrFail($rep1->report_id)->class_name);
+
+        $guru->update(['teacher_class' => 'TK B']);
+        $bootTkb = $this->actingAs($guru)->getJson('/api/bootstrap')->assertStatus(200)->json();
+        $this->assertContains($rep1->report_id, collect($bootTkb['student_reports'])->pluck('report_id')->all());
+    }
+
+    public function test_regression_account_status_guards_teacher_class_reset_and_auth_hardening(): void
+    {
+        $admin = User::findOrFail(1);
+
+        /* Tidak boleh membuat akun baru langsung berstatus rejected atau mengubah akun aktif ke rejected */
+        $this->actingAs($admin)->postJson('/api/accounts', [
+            'role_id' => 2,
+            'full_name' => 'Ditolak Langsung',
+            'username' => 'ditolak.langsung',
+            'email' => 'ditolak@tk-telkom.local',
+            'password' => 'rahasia123',
+            'status' => 'rejected',
+        ])->assertStatus(422);
+
+        $this->actingAs($admin)->putJson('/api/accounts/2', [
+            'role_id' => 2,
+            'full_name' => 'Bu Rina Wulandari',
+            'username' => 'rina.wulandari',
+            'email' => 'rina.wulandari@tk-telkom.local',
+            'status' => 'rejected',
+        ])->assertStatus(422);
+
+        /* Mengubah peran Guru yang punya teacher_class -> teacher_class dibersihkan */
+        $guru = User::findOrFail(2);
+        $guru->update(['teacher_class' => 'TK A']);
+
+        $this->actingAs($admin)->putJson('/api/accounts/2', [
+            'role_id' => 4,
+            'full_name' => 'Bu Rina Wulandari',
+            'username' => 'rina.wulandari',
+            'email' => 'rina.wulandari@tk-telkom.local',
+            'status' => 'active',
+        ])->assertStatus(200);
+        $this->assertSame('', User::findOrFail(2)->teacher_class);
+
+        /* Login sandi salah pada akun pending tidak menaikkan failed_attempts dan tidak membocorkan enumerasi */
+        auth()->logout();
+        $rMissing = $this->postJson('/api/auth/login', [
+            'identifier' => 'tidak.ada',
+            'password' => 'salah',
+        ])->assertStatus(422);
+
+        $rPendingWrong = $this->postJson('/api/auth/login', [
+            'identifier' => 'dani.setiawan',
+            'password' => 'salah',
+        ])->assertStatus(422);
+
+        $rActiveWrong = $this->postJson('/api/auth/login', [
+            'identifier' => 'budi.santoso',
+            'password' => 'salah',
+        ])->assertStatus(422);
+
+        $this->assertSame($rMissing->json('message'), $rPendingWrong->json('message'));
+        $this->assertSame($rMissing->json('message'), $rActiveWrong->json('message'));
+        $this->assertSame(0, User::findOrFail(5)->failed_attempts);
+
+        /* Guru dengan must_change_password = true dilarang memanggil /api/auth/teacher-class */
+        $guruBaru = User::create([
+            'role_id' => 2,
+            'full_name' => 'Guru Wajib Sandi',
+            'username' => 'guru.sandi',
+            'email' => 'guru.sandi@tk-telkom.local',
+            'password_hash' => bcrypt('awal123'),
+            'status' => 'active',
+            'must_change_password' => true,
+            'teacher_class' => '',
+        ]);
+
+        $this->actingAs($guruBaru)
+            ->postJson('/api/auth/teacher-class', ['teacher_class' => 'TK A'])
+            ->assertStatus(403);
+    }
 }

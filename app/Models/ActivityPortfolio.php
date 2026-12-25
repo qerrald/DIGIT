@@ -169,11 +169,23 @@ class ActivityPortfolio extends Model
         return (int) $cur['comment_id'];
     }
 
+    /** Mencari komentar berdasarkan comment_id pada kolom JSON comments milik portofolio ini. */
+    public function findComment(int $commentId): ?array
+    {
+        foreach ($this->commentPayloads() as $c) {
+            if ($c['comment_id'] === $commentId) {
+                return $c;
+            }
+        }
+
+        return null;
+    }
+
     /** Menghasilkan comment_id unik lintas seluruh portofolio pada tabel D5. */
     public static function nextCommentId(): int
     {
         $max = 0;
-        foreach (self::portfolios()->whereNotNull('comments')->get(['comments']) as $row) {
+        foreach (self::portfolios()->whereNotNull('comments')->lockForUpdate()->get(['comments']) as $row) {
             $list = is_array($row->comments) ? $row->comments : [];
             foreach ($list as $c) {
                 $cid = (int) ($c['comment_id'] ?? 0);

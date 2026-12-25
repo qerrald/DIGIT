@@ -30,7 +30,10 @@ class DigitAuthMiddleware
             return redirect('/login');
         }
 
-        $isPasswordPage = $request->is('ubah-sandi') || $request->is('api/auth/*') || $request->is('api/bootstrap');
+        $isPasswordPage = $request->is('ubah-sandi')
+            || $request->is('api/auth/logout')
+            || $request->is('api/auth/change-password')
+            || $request->is('api/bootstrap');
         if ($user->must_change_password && !$isPasswordPage) {
             if ($isApi) {
                 return response()->json(['message' => 'Anda wajib mengganti kata sandi terlebih dahulu.', 'redirect' => '/ubah-sandi'], 403);

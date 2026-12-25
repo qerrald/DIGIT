@@ -34,11 +34,17 @@ class AttendanceController extends Controller
         if (!$student) {
             return response()->json(['message' => 'Siswa tidak ditemukan pada kelas aktif Anda.'], 422);
         }
-        if ($date === '' || $date > now()->toDateString()) {
+        if ($date === '' || !DigitScope::isValidDate($date)) {
+            return response()->json(['message' => 'Format tanggal absensi tidak valid.'], 422);
+        }
+        if ($date > now()->toDateString()) {
             return response()->json(['message' => 'Tanggal absensi tidak boleh di masa depan.'], 422);
         }
         if (!in_array($status, self::VALID_STATUSES, true)) {
             return response()->json(['message' => 'Status kehadiran tidak valid.'], 422);
+        }
+        if (mb_strlen($notes) > 255) {
+            return response()->json(['message' => 'Keterangan absensi maksimal 255 karakter.'], 422);
         }
         if (Attendance::where('student_id', $student->student_id)->whereDate('attendance_date', $date)->exists()) {
             return response()->json(['message' => 'Absensi siswa pada tanggal tersebut sudah tercatat.'], 422);
@@ -84,11 +90,17 @@ class AttendanceController extends Controller
         if (!$student) {
             return response()->json(['message' => 'Siswa tidak ditemukan pada kelas aktif Anda.'], 422);
         }
-        if ($date === '' || $date > now()->toDateString()) {
+        if ($date === '' || !DigitScope::isValidDate($date)) {
+            return response()->json(['message' => 'Format tanggal absensi tidak valid.'], 422);
+        }
+        if ($date > now()->toDateString()) {
             return response()->json(['message' => 'Tanggal absensi tidak boleh di masa depan.'], 422);
         }
         if (!in_array($status, self::VALID_STATUSES, true)) {
             return response()->json(['message' => 'Status kehadiran tidak valid.'], 422);
+        }
+        if (mb_strlen($notes) > 255) {
+            return response()->json(['message' => 'Keterangan absensi maksimal 255 karakter.'], 422);
         }
         $dup = Attendance::where('student_id', $student->student_id)
             ->whereDate('attendance_date', $date)
@@ -120,7 +132,10 @@ class AttendanceController extends Controller
         $date = trim((string) $request->input('attendance_date', ''));
         $items = (array) $request->input('items', []);
 
-        if ($date === '' || $date > now()->toDateString()) {
+        if ($date === '' || !DigitScope::isValidDate($date)) {
+            return response()->json(['message' => 'Format tanggal absensi tidak valid.'], 422);
+        }
+        if ($date > now()->toDateString()) {
             return response()->json(['message' => 'Tanggal absensi tidak boleh di masa depan.'], 422);
         }
         if (empty($items)) {
@@ -133,34 +148,44 @@ class AttendanceController extends Controller
             ->map(fn ($id) => (int) $id)
             ->all();
 
+        $normalized = [];
         foreach ($items as $item) {
             $sid = (int) ($item['student_id'] ?? 0);
             $st = (string) ($item['attendance_status'] ?? '');
+            $itemNotes = trim((string) ($item['notes'] ?? ''));
             if (!in_array($sid, $validStudentIds, true)) {
                 return response()->json(['message' => 'Terdapat siswa di luar kelas aktif Anda.'], 403);
             }
             if (!in_array($st, self::VALID_STATUSES, true)) {
                 return response()->json(['message' => 'Status kehadiran tidak valid.'], 422);
             }
+            if (mb_strlen($itemNotes) > 255) {
+                return response()->json(['message' => 'Keterangan absensi maksimal 255 karakter.'], 422);
+            }
+            $normalized[$sid] = [
+                'student_id' => $sid,
+                'attendance_status' => $st,
+                'notes' => $itemNotes,
+            ];
         }
 
-        DB::transaction(function () use ($items, $date, $actor) {
-            foreach ($items as $item) {
+        DB::transaction(function () use ($normalized, $date, $actor) {
+            foreach ($normalized as $item) {
                 Attendance::updateOrCreate(
                     [
-                        'student_id' => (int) $item['student_id'],
+                        'student_id' => $item['student_id'],
                         'attendance_date' => $date,
                     ],
                     [
                         'recorded_by' => $actor->user_id,
-                        'attendance_status' => (string) $item['attendance_status'],
-                        'notes' => trim((string) ($item['notes'] ?? '')),
+                        'attendance_status' => $item['attendance_status'],
+                        'notes' => $item['notes'],
                     ]
                 );
             }
         });
 
-        $count = count($items);
+        $count = count($normalized);
 
         return response()->json([
             'message' => "Absensi {$count} siswa tanggal {$date} tersimpan.",

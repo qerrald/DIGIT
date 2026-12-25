@@ -31,7 +31,6 @@ class Student extends Model
         ];
     }
 
-    public function guardians()
     /**
      * Daftar entri wali yang terhubung ke siswa ini dalam format kompatibel API.
      *
@@ -39,7 +38,6 @@ class Student extends Model
      */
     public function guardianEntries(): array
     {
-        return $this->hasMany(StudentGuardian::class, 'student_id', 'student_id');
         $raw = is_array($this->guardians) ? $this->guardians : [];
         $rows = [];
         foreach ($raw as $entry) {

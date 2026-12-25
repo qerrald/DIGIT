@@ -13,6 +13,7 @@ use App\Support\DigitScope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
@@ -59,11 +60,23 @@ class StudentController extends Controller
         if ($fullName === '' || $nis === '' || $className === '' || $birthDate === '') {
             return response()->json(['message' => 'Nama lengkap, NIS, kelas, dan tanggal lahir wajib diisi.'], 422);
         }
+        if (mb_strlen($fullName) > 120) {
+            return response()->json(['message' => 'Nama lengkap siswa maksimal 120 karakter.'], 422);
+        }
+        if (mb_strlen($nis) > 30) {
+            return response()->json(['message' => 'NIS maksimal 30 karakter.'], 422);
+        }
+        if (mb_strlen($className) > 30) {
+            return response()->json(['message' => 'Nama kelas maksimal 30 karakter.'], 422);
+        }
         if (!in_array($gender, ['male', 'female'], true)) {
             return response()->json(['message' => 'Jenis kelamin tidak valid.'], 422);
         }
         if (!in_array($status, ['active', 'inactive'], true)) {
             return response()->json(['message' => 'Status siswa tidak valid.'], 422);
+        }
+        if (!DigitScope::isValidDate($birthDate)) {
+            return response()->json(['message' => 'Format tanggal lahir tidak valid.'], 422);
         }
         if ($birthDate > now()->toDateString()) {
             return response()->json(['message' => 'Tanggal lahir tidak boleh di masa depan.'], 422);
@@ -76,10 +89,12 @@ class StudentController extends Controller
             return response()->json(['message' => 'Siswa dengan NIS tersebut sudah terdaftar.'], 422);
         }
 
-        $photoUrl = $isNew ? '' : ($student->photo_url ?? '');
+        $oldPhotoUrl = $isNew ? '' : ($student->photo_url ?? '');
+        $photoUrl = $oldPhotoUrl;
+        $newPhotoUrl = null;
         if ($request->hasFile('photo')) {
             $request->validate([
-                'photo' => ['file', 'mimes:jpg,jpeg,png,webp', 'max:512'],
+                'photo' => ['file', 'mimes:jpg,jpeg,png,webp', 'max:500'],
             ], [
                 'photo.mimes' => 'Foto siswa harus berformat JPG, PNG, atau WebP.',
                 'photo.max' => 'Ukuran foto siswa maksimal 500 KB.',
@@ -87,11 +102,8 @@ class StudentController extends Controller
             $file = $request->file('photo');
             $ext = strtolower($file->getClientOriginalExtension() ?: 'jpg');
             $stored = $file->storeAs('students', Str::uuid() . '.' . $ext, 'public');
-            $oldUrl = $photoUrl;
-            $photoUrl = '/storage/' . $stored;
-            if ($oldUrl) {
-                DigitScope::deletePublicUrl($oldUrl);
-            }
+            $newPhotoUrl = '/storage/' . $stored;
+            $photoUrl = $newPhotoUrl;
         }
 
         $attrs = [
@@ -104,10 +116,30 @@ class StudentController extends Controller
             'photo_url' => $photoUrl,
         ];
 
-        if ($isNew) {
-            $student = Student::create($attrs);
-        } else {
-            $student->update($attrs);
+        $previousClass = $isNew ? null : $student->class_name;
+
+        try {
+            DB::transaction(function () use ($isNew, &$student, $attrs, $previousClass, $className): void {
+                if ($isNew) {
+                    $student = Student::create($attrs);
+                } else {
+                    $student->update($attrs);
+                    if ($previousClass !== $className) {
+                        StudentReport::where('student_id', $student->student_id)
+                            ->whereIn('status', ['draft', 'revision'])
+                            ->update(['class_name' => $className]);
+                    }
+                }
+            });
+        } catch (\Throwable $e) {
+            if ($newPhotoUrl) {
+                DigitScope::deletePublicUrl($newPhotoUrl);
+            }
+            throw $e;
+        }
+
+        if ($newPhotoUrl && $oldPhotoUrl) {
+            DigitScope::deletePublicUrl($oldPhotoUrl);
         }
 
         return response()->json([

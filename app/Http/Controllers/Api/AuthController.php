@@ -34,6 +34,18 @@ class AuthController extends Controller
             return response()->json(['message' => 'Username, email, atau kata sandi belum cocok.'], 422);
         }
 
+        /* Non-active accounts: verifikasi sandi terlebih dahulu tanpa mengunci akun atau membocorkan status */
+        if ($user->status !== 'active') {
+            if (!Hash::check($password, $user->password_hash)) {
+                return response()->json(['message' => 'Username, email, atau kata sandi belum cocok.'], 422);
+            }
+            if ($user->status === 'pending') {
+                return response()->json(['message' => 'Akun Anda masih menunggu persetujuan admin sekolah.'], 403);
+            }
+
+            return response()->json(['message' => 'Akun Anda sedang nonaktif atau ditolak oleh admin sekolah.'], 403);
+        }
+
         /* P-SPEC 1.1 & ST-4: Lockout 3x gagal -> kunci 15 menit */
         if ($user->isLocked()) {
             $mins = max(1, (int) ceil(now()->diffInSeconds($user->locked_until, false) / 60));
@@ -60,19 +72,11 @@ class AuthController extends Controller
                     'message' => 'Akun terkunci selama 15 menit karena 3 kali gagal login. Hubungi Admin sekolah jika perlu dibuka lebih cepat.',
                 ], 423);
             }
-            $sisa = 3 - $user->failed_attempts;
             $user->save();
 
             return response()->json([
-                'message' => "Username, email, atau kata sandi belum cocok. Sisa percobaan: {$sisa} kali.",
+                'message' => 'Username, email, atau kata sandi belum cocok.',
             ], 422);
-        }
-
-        if ($user->status === 'pending') {
-            return response()->json(['message' => 'Akun Anda masih menunggu persetujuan admin sekolah.'], 403);
-        }
-        if ($user->status !== 'active') {
-            return response()->json(['message' => 'Akun Anda sedang nonaktif atau ditolak oleh admin sekolah.'], 403);
         }
 
         $user->failed_attempts = 0;
@@ -122,11 +126,20 @@ class AuthController extends Controller
         if ($fullName === '') {
             return response()->json(['message' => 'Nama lengkap wajib diisi.', 'field' => 'full_name'], 422);
         }
+        if (mb_strlen($fullName) > 120) {
+            return response()->json(['message' => 'Nama lengkap maksimal 120 karakter.', 'field' => 'full_name'], 422);
+        }
         if ($username === '') {
             return response()->json(['message' => 'Username wajib diisi.', 'field' => 'username'], 422);
         }
+        if (mb_strlen($username) > 60) {
+            return response()->json(['message' => 'Username maksimal 60 karakter.', 'field' => 'username'], 422);
+        }
         if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             return response()->json(['message' => 'Tulis alamat email yang valid, misalnya nama@email.com.', 'field' => 'email'], 422);
+        }
+        if (mb_strlen($email) > 120) {
+            return response()->json(['message' => 'Alamat email maksimal 120 karakter.', 'field' => 'email'], 422);
         }
         if (mb_strlen($password) < 6) {
             return response()->json(['message' => 'Kata sandi minimal 6 karakter.', 'field' => 'password'], 422);
@@ -148,8 +161,14 @@ class AuthController extends Controller
             if ($nis === '') {
                 return response()->json(['message' => 'NIS anak wajib diisi.', 'field' => 'nis'], 422);
             }
+            if (mb_strlen($nis) > 30) {
+                return response()->json(['message' => 'NIS anak maksimal 30 karakter.', 'field' => 'nis'], 422);
+            }
             if ($dob === '') {
                 return response()->json(['message' => 'Tanggal lahir anak wajib diisi.', 'field' => 'dob'], 422);
+            }
+            if (!DigitScope::isValidDate($dob)) {
+                return response()->json(['message' => 'Format tanggal lahir anak tidak valid.', 'field' => 'dob'], 422);
             }
             if (!in_array($rel, ['father', 'mother', 'guardian'], true)) {
                 return response()->json(['message' => 'Pilih hubungan dengan anak yang valid.', 'field' => 'relationship'], 422);

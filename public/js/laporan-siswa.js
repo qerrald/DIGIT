@@ -72,7 +72,7 @@ function render() {
     var tersimpan = kids.filter(function (s) { return !!laporanSiswa(s.student_id, semester); }).length;
     var siapAjukan = kids.filter(function (s) {
       var r = laporanSiswa(s.student_id, semester);
-      return r && (r.status === 'draft' || r.status === 'revision');
+      return r && r.status === 'draft';
     }).length;
 
     if (!_activeStudentId && kids.length) _activeStudentId = kids[0].student_id;
@@ -109,6 +109,13 @@ function render() {
         var missing = kids.filter(function (s) { return !laporanSiswa(s.student_id, semester); });
         if (missing.length) {
           return toast('Simpan laporan seluruh siswa terlebih dahulu: ' + missing.map(function (s) { return s.full_name; }).join(', '), true);
+        }
+        var perluRevisi = kids.filter(function (s) {
+          var r = laporanSiswa(s.student_id, semester);
+          return r && r.status === 'revision';
+        });
+        if (perluRevisi.length) {
+          return toast('Perbaiki dan simpan ulang laporan berstatus revisi terlebih dahulu: ' + perluRevisi.map(function (s) { return s.full_name; }).join(', '), true);
         }
         konfirmasi('Ajukan seluruh draft laporan semester ' + kelasGuru() + ' untuk ditinjau Kepala Sekolah?', function () {
           return api('POST', '/api/reports/submit-class', { semester: semester }).then(function (res) {

@@ -64,14 +64,32 @@ class AccountController extends Controller
         if ($fullName === '' || $username === '' || $email === '') {
             return response()->json(['message' => 'Nama lengkap, username, dan email wajib diisi.'], 422);
         }
+        if (mb_strlen($fullName) > 120) {
+            return response()->json(['message' => 'Nama lengkap maksimal 120 karakter.'], 422);
+        }
+        if (mb_strlen($username) > 60) {
+            return response()->json(['message' => 'Username maksimal 60 karakter.'], 422);
+        }
+        if (mb_strlen($email) > 120) {
+            return response()->json(['message' => 'Alamat email maksimal 120 karakter.'], 422);
+        }
         if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
             return response()->json(['message' => 'Format email tidak valid.'], 422);
         }
         if (!in_array($roleId, [1, 2, 3, 4], true)) {
             return response()->json(['message' => 'Peran tidak valid.'], 422);
         }
+        if (mb_strlen($nip) > 50) {
+            return response()->json(['message' => 'NIP maksimal 50 karakter.'], 422);
+        }
+        if (mb_strlen($position) > 100) {
+            return response()->json(['message' => 'Jabatan maksimal 100 karakter.'], 422);
+        }
         if (!in_array($status, ['pending', 'active', 'inactive', 'rejected'], true)) {
             return response()->json(['message' => 'Status akun tidak valid.'], 422);
+        }
+        if ($status === 'rejected' && ($isNew || !in_array($target->status, ['pending', 'rejected'], true))) {
+            return response()->json(['message' => 'Status ditolak hanya berlaku untuk akun pendaftar berstatus menunggu.'], 422);
         }
         if ($isNew && mb_strlen($password) < 6) {
             return response()->json(['message' => 'Kata sandi minimal 6 karakter.'], 422);
@@ -120,6 +138,9 @@ class AccountController extends Controller
                 $target->username = $username;
                 $target->email = $email;
                 $target->status = $status;
+                if ($roleId !== 2) {
+                    $target->teacher_class = '';
+                }
                 $target->nip = $roleId === 1 ? ($nip ?: '-') : null;
                 $target->position = $roleId === 1 ? ($position ?: 'Admin') : null;
                 if ($password !== '') {
@@ -136,7 +157,7 @@ class AccountController extends Controller
             $validRel = in_array($relationship, ['father', 'mother', 'guardian'], true) ? $relationship : 'mother';
             Student::syncGuardiansForUser(
                 (int) $target->user_id,
-                $roleId === 3 ? $children : [],
+                $roleId === 3 && $status !== 'rejected' ? $children : [],
                 $validRel
             );
         });
@@ -168,12 +189,18 @@ class AccountController extends Controller
             return response()->json(['message' => $guard], 422);
         }
 
-        $target->status = $newStatus;
-        if ($newStatus === 'active') {
-            $target->failed_attempts = 0;
-            $target->locked_until = null;
-        }
-        $target->save();
+        DB::transaction(function () use ($target, $newStatus): void {
+            $target->status = $newStatus;
+            if ($newStatus === 'active') {
+                $target->failed_attempts = 0;
+                $target->locked_until = null;
+            }
+            $target->save();
+
+            if ($newStatus === 'rejected') {
+                Student::syncGuardiansForUser((int) $target->user_id, []);
+            }
+        });
 
         return response()->json([
             'message' => 'Status akun diperbarui.',

@@ -58,7 +58,7 @@ function bagian(jenis, data) {
   }
   if (jenis === 'activities') {
     return tabel(['Tanggal', 'Kegiatan', 'Deskripsi', 'Jumlah karya'], data.act.map(function (a) {
-      return [tgl(a.activity_date), '<b>' + esc(a.activity_name) + '</b>', esc(a.description || '-'), db.portfolios.filter(function (p) { return p.activity_id === a.activity_id; }).length];
+      return [tgl(a.activity_date), '<b>' + esc(a.activity_name) + '</b>', esc(a.description || '-'), data.por.filter(function (p) { return p.activity_id === a.activity_id; }).length];
     }));
   }
   if (jenis === 'portfolios') {

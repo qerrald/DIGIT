@@ -138,13 +138,18 @@ function formAkun(u) {
     status: u.status || 'active'
   });
 
+  var statusKeys = Object.keys(L.account_status).filter(function (k) {
+    if (k === 'rejected') return !baru && (u.status === 'pending' || u.status === 'rejected');
+    return true;
+  });
+
   bukaForm(baru ? 'Tambah akun baru' : 'Ubah akun pengguna', [
     { name: 'full_name', label: 'Nama lengkap', required: true, placeholder: 'Nama lengkap pengguna' },
     { name: 'username', label: 'Username', required: true, placeholder: 'Username unik untuk masuk' },
     { name: 'email', label: 'Email', type: 'email', required: true, placeholder: 'nama@tk-telkom.local' },
     { name: 'password', label: 'Kata sandi', type: 'password', required: baru, hint: baru ? 'Minimal 6 karakter. Pengguna wajib menggantinya saat login pertama.' : 'Kosongkan jika tidak ingin mengubah kata sandi.' },
     { name: 'role_id', label: 'Peran', type: 'select', options: [[1, 'Admin'], [2, 'Guru'], [3, 'Orang Tua'], [4, 'Kepala Sekolah']], required: true },
-    { name: 'status', label: 'Status akun', type: 'select', options: Object.keys(L.account_status).map(function (k) { return [k, L.account_status[k]]; }), required: true },
+    { name: 'status', label: 'Status akun', type: 'select', options: statusKeys.map(function (k) { return [k, L.account_status[k]]; }), required: true },
     { name: 'nip', label: 'NIP', when: { field: 'role_id', values: ['1'] } },
     { name: 'position', label: 'Jabatan', when: { field: 'role_id', values: ['1'] } },
     { name: 'relationship', label: 'Hubungan dengan anak', type: 'segmented', options: Object.keys(L.relationship).map(function (k) { return [k, L.relationship[k]]; }), when: { field: 'role_id', values: ['3'] } },

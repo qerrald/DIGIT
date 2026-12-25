@@ -79,6 +79,16 @@ class DigitScope
         return $merged;
     }
 
+    public static function isValidDate(string $value): bool
+    {
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $value)) {
+            return false;
+        }
+        [$y, $m, $d] = array_map('intval', explode('-', $value));
+
+        return checkdate($m, $d, $y);
+    }
+
     public static function deletePublicUrl(?string $url): void
     {
         if (!$url || !str_starts_with($url, '/storage/')) {
@@ -110,7 +120,19 @@ class DigitScope
 
         $guardians = match ($u->role_id) {
             3 => Student::guardianRowsForUser((int) $u->user_id),
-            default => Student::guardianRowsForStudents($studentModels),
+            1 => Student::guardianRowsForStudents($studentModels),
+            default => (function () use ($studentModels): array {
+                $activeUserIds = User::where('status', 'active')
+                    ->pluck('user_id')
+                    ->map(fn ($id) => (int) $id)
+                    ->all();
+                $activeMap = array_flip($activeUserIds);
+
+                return array_values(array_filter(
+                    Student::guardianRowsForStudents($studentModels),
+                    fn (array $row) => isset($activeMap[(int) $row['user_id']])
+                ));
+            })(),
         };
 
         $students = $studentModels->map(fn (Student $s) => [
@@ -237,7 +259,7 @@ class DigitScope
             if ($u->role_id === 3) {
                 $repQuery->whereIn('student_id', $studentIds ?: [-1])->where('status', 'approved');
             } elseif ($u->role_id === 2) {
-                $repQuery->where('class_name', $u->teacher_class ?: '__none__');
+                $repQuery->whereIn('student_id', $studentIds ?: [-1]);
             }
             $reports = $repQuery->orderByDesc('report_id')->get();
         }

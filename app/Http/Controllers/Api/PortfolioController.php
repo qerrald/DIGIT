@@ -65,11 +65,18 @@ class PortfolioController extends Controller
         $studentId = $request->input('student_id');
         $className = trim((string) $request->input('class_name', ''));
 
-        if (!ActivityPortfolio::activities()->where('id', $activityId)->exists()) {
+        $activity = ActivityPortfolio::activities()->find($activityId);
+        if (!$activity) {
             return response()->json(['message' => 'Kegiatan wajib dipilih.'], 422);
+        }
+        if (($activity->class_name ?? '') !== '' && $activity->class_name !== $actor->teacher_class) {
+            return response()->json(['message' => 'Kegiatan yang dipilih bukan milik kelas aktif Anda.'], 403);
         }
         if ($title === '') {
             return response()->json(['message' => 'Judul karya wajib diisi.'], 422);
+        }
+        if (mb_strlen($title) > 150) {
+            return response()->json(['message' => 'Judul karya maksimal 150 karakter.'], 422);
         }
 
         /* Enforce strict XOR target: student XOR class */
@@ -97,6 +104,7 @@ class PortfolioController extends Controller
 
         $fileAttrs = [];
         $oldFileUrl = $isNew ? null : $por->file_path;
+        $newFileUrl = null;
         if ($request->hasFile('file')) {
             /* Keputusan A3: Khusus gambar JPG/PNG/WebP maks 5 MB (5120 KB) */
             $request->validate([
@@ -108,15 +116,13 @@ class PortfolioController extends Controller
             $file = $request->file('file');
             $ext = strtolower($file->getClientOriginalExtension() ?: 'jpg');
             $stored = $file->storeAs('portfolios', Str::uuid() . '.' . $ext, 'public');
+            $newFileUrl = '/storage/' . $stored;
             $fileAttrs = [
-                'file_path' => '/storage/' . $stored,
-                'file_name' => $file->getClientOriginalName(),
-                'file_type' => $file->getMimeType() ?: 'image/jpeg',
+                'file_path' => $newFileUrl,
+                'file_name' => mb_substr($file->getClientOriginalName(), 0, 180),
+                'file_type' => mb_substr($file->getMimeType() ?: 'image/jpeg', 0, 60),
                 'file_size' => (int) $file->getSize(),
             ];
-            if ($oldFileUrl) {
-                DigitScope::deletePublicUrl($oldFileUrl);
-            }
         }
 
         $attrs = array_merge([
@@ -131,14 +137,25 @@ class PortfolioController extends Controller
             'revision_note' => '',
         ], $fileAttrs);
 
-        if ($isNew) {
-            $por = ActivityPortfolio::create(array_merge($attrs, [
-                'created_by' => $actor->user_id,
-                'uploaded_at' => now(),
-                'comments' => [],
-            ]));
-        } else {
-            $por->update($attrs);
+        try {
+            if ($isNew) {
+                $por = ActivityPortfolio::create(array_merge($attrs, [
+                    'created_by' => $actor->user_id,
+                    'uploaded_at' => now(),
+                    'comments' => [],
+                ]));
+            } else {
+                $por->update($attrs);
+            }
+        } catch (\Throwable $e) {
+            if ($newFileUrl) {
+                DigitScope::deletePublicUrl($newFileUrl);
+            }
+            throw $e;
+        }
+
+        if ($newFileUrl && $oldFileUrl) {
+            DigitScope::deletePublicUrl($oldFileUrl);
         }
 
         return response()->json([

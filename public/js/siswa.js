@@ -17,7 +17,9 @@ function render() {
 
   $('#rows').innerHTML = rows.length
     ? rows.map(function (s) {
-        var waliList = db.student_guardians.filter(function (g) { return g.student_id === s.student_id; })
+        var waliList = db.student_guardians.filter(function (g) {
+            return g.student_id === s.student_id && pengguna(g.user_id).status === 'active';
+          })
           .map(function (g) { return pengguna(g.user_id).full_name + ' (' + L.relationship[g.relationship] + ')'; });
         var waliHtml = waliList.length
           ? esc(waliList.join(', '))

@@ -39,6 +39,7 @@ function snapshotSiswa(s, semesterLabel) {
       ((p.student_id === s.student_id) || (p.class_name === s.class_name));
   }).map(function (p) {
     return {
+      activity_id: p.activity_id,
       title: p.title,
       description: p.description,
       file_path: p.file_path,
@@ -49,11 +50,13 @@ function snapshotSiswa(s, semesterLabel) {
     };
   });
 
+  var approvedActIds = approved.map(function (p) { return p.activity_id; }).filter(Boolean);
   var activities = db.activities.filter(function (a) {
-    return inRange(a.activity_date) &&
-      (a.class_name === s.class_name || !a.class_name || approved.some(function (p) { return p.activity_name === a.activity_name; }));
+    var inClassAndSemester = inRange(a.activity_date) && (a.class_name === s.class_name || !a.class_name);
+    var referencedByWork = approvedActIds.indexOf(a.activity_id) >= 0;
+    return inClassAndSemester || referencedByWork;
   }).map(function (a) {
-    return { activity_name: a.activity_name, activity_date: a.activity_date, description: a.description };
+    return { activity_id: a.activity_id, activity_name: a.activity_name, activity_date: a.activity_date, description: a.description };
   });
 
   return {
@@ -212,23 +215,43 @@ function renderReportCard(r, editable) {
 
     '<section class="report-section report-section-act">' +
       '<div class="report-section-head"><h3>Kegiatan & portofolio semester</h3></div>' +
-      (snap.activities.length
-        ? '<div class="report-timeline">' + snap.activities.map(function (a) {
-            var works = snap.portfolios.filter(function (p) { return p.activity_name === a.activity_name; });
-            return '<div class="report-timeline-item">' +
-              '<div><b>' + esc(a.activity_name) + '</b> <span class="meta">· ' + tgl(a.activity_date) + '</span></div>' +
-              (a.description ? '<p class="muted measure">' + esc(a.description) + '</p>' : '') +
-              (works.length
-                ? '<div class="stack report-works-list" style="gap:10px">' + works.map(function (p) {
-                    return '<div class="student-cell report-work-item" style="align-items:flex-start">' +
-                      (p.file_path ? '<img class="report-media" src="' + esc(p.file_path) + '" alt="' + esc(p.title) + '" loading="lazy">' : '') +
-                      '<div class="stack" style="gap:4px"><b>' + esc(p.title) + '</b><p class="muted">' + esc(p.description || '') + '</p></div>' +
-                    '</div>';
-                  }).join('') + '</div>'
-                : '<p class="meta">Belum ada dokumentasi karya terverifikasi pada kegiatan ini.</p>') +
-            '</div>';
-          }).join('') + '</div>'
-        : '<p class="muted">Belum ada kegiatan pada semester ini.</p>') +
+      (function () {
+        var matchedIdx = {};
+        var renderWork = function (p) {
+          return '<div class="student-cell report-work-item" style="align-items:flex-start">' +
+            (p.file_path ? '<img class="report-media" src="' + esc(p.file_path) + '" alt="' + esc(p.title) + '" loading="lazy">' : '') +
+            '<div class="stack" style="gap:4px"><b>' + esc(p.title) + '</b><p class="muted">' + esc(p.description || '') + '</p></div>' +
+          '</div>';
+        };
+        var itemsHtml = (snap.activities || []).map(function (a) {
+          var works = (snap.portfolios || []).filter(function (p, idx) {
+            var ok = (a.activity_id && p.activity_id)
+              ? p.activity_id === a.activity_id
+              : p.activity_name === a.activity_name;
+            if (ok) matchedIdx[idx] = true;
+            return ok;
+          });
+          return '<div class="report-timeline-item">' +
+            '<div><b>' + esc(a.activity_name) + '</b> <span class="meta">· ' + tgl(a.activity_date) + '</span></div>' +
+            (a.description ? '<p class="muted measure">' + esc(a.description) + '</p>' : '') +
+            (works.length
+              ? '<div class="stack report-works-list" style="gap:10px">' + works.map(renderWork).join('') + '</div>'
+              : '<p class="meta">Belum ada dokumentasi karya terverifikasi pada kegiatan ini.</p>') +
+          '</div>';
+        });
+        var orphans = (snap.portfolios || []).filter(function (_, idx) { return !matchedIdx[idx]; });
+        if (orphans.length) {
+          itemsHtml.push(
+            '<div class="report-timeline-item">' +
+              '<div><b>Dokumentasi karya lainnya</b></div>' +
+              '<div class="stack report-works-list" style="gap:10px">' + orphans.map(renderWork).join('') + '</div>' +
+            '</div>'
+          );
+        }
+        return itemsHtml.length
+          ? '<div class="report-timeline">' + itemsHtml.join('') + '</div>'
+          : '<p class="muted">Belum ada kegiatan pada semester ini.</p>';
+      })() +
     '</section>' +
 
     (r.revision_note ? '<div class="note">Catatan revisi Kepala Sekolah: ' + esc(r.revision_note) + '</div>' : '') +

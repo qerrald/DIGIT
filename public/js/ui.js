@@ -69,8 +69,8 @@ function hitungBadgeMenu(pageKey) {
     if (pageKey === 'verifikasi-laporan') return (db.student_reports || []).filter(function (r) { return r.status === 'pending'; }).length;
   }
   if (U.role_id === 2 && pageKey === 'laporan-guru') {
-    var k = kelasGuru();
-    return (db.student_reports || []).filter(function (r) { return r.status === 'revision' && (!k || r.class_name === k); }).length;
+    var ids = idBoleh();
+    return (db.student_reports || []).filter(function (r) { return r.status === 'revision' && ids.indexOf(r.student_id) >= 0; }).length;
   }
   return 0;
 }
@@ -335,7 +335,7 @@ function renderShell() {
     location.replace('/ubah-sandi');
     return;
   }
-  if (u.role_id === 2 && !u.teacher_class && halaman !== 'dashboard') {
+  if (u.role_id === 2 && !u.teacher_class && halaman !== 'dashboard' && halaman !== 'sandi') {
     location.replace(HOME[2]);
     return;
   }
@@ -608,8 +608,12 @@ function bukaForm(judul, fields, nilai, onSave, opts) {
     b.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   };
 
+  var submitting = false;
+  var submitBtn = form.querySelector('button[type="submit"]');
+
   form.onsubmit = function (e) {
     e.preventDefault();
+    if (submitting) return;
     clearFieldErrors();
     var data = {};
     var firstErr = false;
@@ -622,10 +626,25 @@ function bukaForm(judul, fields, nilai, onSave, opts) {
     }
     if (firstErr) return;
 
-    Promise.resolve(onSave(data)).then(function (err) {
-      if (err) tampilError(err);
-      else { tutupModal(); segarkan(); }
-    });
+    submitting = true;
+    if (submitBtn) submitBtn.disabled = true;
+
+    Promise.resolve(onSave(data))
+      .then(function (err) {
+        if (err) {
+          submitting = false;
+          if (submitBtn) submitBtn.disabled = false;
+          tampilError(err);
+        } else {
+          tutupModal();
+          segarkan();
+        }
+      })
+      .catch(function (ex) {
+        submitting = false;
+        if (submitBtn) submitBtn.disabled = false;
+        tampilError((ex && ex.message) || 'Permintaan gagal diproses.');
+      });
   };
 }
 
@@ -929,9 +948,14 @@ function aksiVerifikasi(aksi, id, tipe) {
   }
 }
 
-function opsiSiswa() {
-  return siswaBoleh().filter(function (s) { return s.status === 'active'; })
-    .map(function (s) { return [s.student_id, s.full_name + ' (' + s.class_name + ')']; });
+function opsiSiswa(includeStudentId) {
+  var inc = includeStudentId ? +includeStudentId : 0;
+  return siswaBoleh()
+    .filter(function (s) { return s.status === 'active' || (inc && s.student_id === inc); })
+    .map(function (s) {
+      var suffix = s.status !== 'active' ? ' · Nonaktif' : '';
+      return [s.student_id, s.full_name + ' (' + s.class_name + suffix + ')'];
+    });
 }
 
 function pasangFilter(key) {

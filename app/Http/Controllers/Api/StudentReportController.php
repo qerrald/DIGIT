@@ -93,6 +93,7 @@ class StudentReportController extends Controller
                 $act = $activityMap->get($p->activity_id);
 
                 return [
+                    'activity_id' => (int) $p->activity_id,
                     'title' => $p->title,
                     'description' => $p->description ?? '',
                     'file_path' => $p->file_path ?? '',
@@ -103,18 +104,25 @@ class StudentReportController extends Controller
                 ];
             })->values()->all();
 
-        $porActNames = collect($approvedPor)->pluck('activity_name')->all();
+        $porActIds = collect($approvedPor)->pluck('activity_id')->filter()->unique()->values()->all();
         $activities = ActivityPortfolio::activities()
-            ->whereBetween('activity_date', [$start, $end])
-            ->where(function ($q) use ($s, $porActNames) {
-                $q->where('class_name', $s->class_name)
-                    ->orWhere('class_name', '')
-                    ->orWhereNull('class_name')
-                    ->orWhereIn('title', $porActNames ?: ['__none__']);
+            ->where(function ($q) use ($start, $end, $s, $porActIds) {
+                $q->where(function ($inner) use ($start, $end, $s) {
+                    $inner->whereBetween('activity_date', [$start, $end])
+                        ->where(function ($cls) use ($s) {
+                            $cls->where('class_name', $s->class_name)
+                                ->orWhere('class_name', '')
+                                ->orWhereNull('class_name');
+                        });
+                });
+                if (!empty($porActIds)) {
+                    $q->orWhereIn('id', $porActIds);
+                }
             })
             ->orderBy('activity_date')
             ->get()
             ->map(fn (ActivityPortfolio $a) => [
+                'activity_id' => (int) $a->id,
                 'activity_name' => $a->title,
                 'activity_date' => $a->activity_date?->format('Y-m-d') ?? '',
                 'description' => $a->description ?? '',
@@ -144,8 +152,17 @@ class StudentReportController extends Controller
         /** @var User $actor */
         $actor = Auth::user();
         $studentId = (int) $request->input('student_id', 0);
-        $semester = trim((string) $request->input('semester', self::currentSemester()));
+        $semester = $request->exists('semester')
+            ? trim((string) $request->input('semester', ''))
+            : self::currentSemester();
         $scoresInput = (array) $request->input('scores', []);
+
+        if ($semester === '') {
+            return response()->json(['message' => 'Periode semester wajib diisi.'], 422);
+        }
+        if (mb_strlen($semester) > 40) {
+            return response()->json(['message' => 'Label semester maksimal 40 karakter.'], 422);
+        }
 
         $student = Student::where('student_id', $studentId)
             ->where('class_name', $actor->teacher_class)
@@ -200,7 +217,16 @@ class StudentReportController extends Controller
     {
         /** @var User $actor */
         $actor = Auth::user();
-        $semester = trim((string) $request->input('semester', self::currentSemester()));
+        $semester = $request->exists('semester')
+            ? trim((string) $request->input('semester', ''))
+            : self::currentSemester();
+
+        if ($semester === '') {
+            return response()->json(['message' => 'Periode semester wajib diisi.'], 422);
+        }
+        if (mb_strlen($semester) > 40) {
+            return response()->json(['message' => 'Label semester maksimal 40 karakter.'], 422);
+        }
 
         $kids = Student::where('class_name', $actor->teacher_class)
             ->where('status', 'active')
@@ -216,9 +242,13 @@ class StudentReportController extends Controller
             ->keyBy('student_id');
 
         $missing = [];
+        $needsRevision = [];
         foreach ($kids as $s) {
-            if (!$existingMap->has($s->student_id)) {
+            $rep = $existingMap->get($s->student_id);
+            if (!$rep) {
                 $missing[] = $s->full_name;
+            } elseif ($rep->status === 'revision') {
+                $needsRevision[] = $s->full_name;
             }
         }
         if (!empty($missing)) {
@@ -226,12 +256,17 @@ class StudentReportController extends Controller
                 'message' => 'Simpan laporan seluruh siswa terlebih dahulu: ' . implode(', ', $missing),
             ], 422);
         }
+        if (!empty($needsRevision)) {
+            return response()->json([
+                'message' => 'Perbaiki dan simpan ulang laporan berstatus revisi terlebih dahulu: ' . implode(', ', $needsRevision),
+            ], 422);
+        }
 
         $submitted = 0;
         DB::transaction(function () use ($kids, $existingMap, $semester, &$submitted) {
             foreach ($kids as $s) {
                 $rep = $existingMap->get($s->student_id);
-                if ($rep && in_array($rep->status, ['draft', 'revision'], true)) {
+                if ($rep && $rep->status === 'draft') {
                     $rep->snapshot = $this->buildSnapshot($s, $semester);
                     $rep->status = 'pending';
                     $rep->submitted_at = now();
@@ -243,7 +278,7 @@ class StudentReportController extends Controller
         });
 
         if ($submitted === 0) {
-            return response()->json(['message' => 'Tidak ada laporan berstatus draft atau revisi untuk diajukan.'], 422);
+            return response()->json(['message' => 'Tidak ada laporan berstatus draft untuk diajukan.'], 422);
         }
 
         return response()->json([
