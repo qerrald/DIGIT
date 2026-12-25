@@ -12,7 +12,7 @@
     <img src="https://img.shields.io/badge/MySQL-6_Data_Store-4479A1?logo=mysql&logoColor=white" alt="MySQL 6 Data Store" />
     <img src="https://img.shields.io/badge/TailwindCSS-4.0-06B6D4?logo=tailwindcss&logoColor=white" alt="Tailwind CSS 4" />
     <img src="https://img.shields.io/badge/Vite-8.0-646CFF?logo=vite&logoColor=white" alt="Vite 8" />
-    <img src="https://img.shields.io/badge/PHPUnit-12%2F12_Passed-15734E?logo=phpunit&logoColor=white" alt="PHPUnit Verified" />
+    <img src="https://img.shields.io/badge/PHPUnit-18%2F18_Passed-15734E?logo=phpunit&logoColor=white" alt="PHPUnit Verified" />
   </p>
 </div>
 
@@ -71,7 +71,7 @@ Proyek ini menggunakan *stack* web *client–server* modern yang teruji otomatis
 - **Database:** [MySQL](https://www.mysql.com/) (`digit_tk_6ds`) — Skema **6 Data Store** terintegrasi (`users`, `students`, `development`, `attendance`, `activity_portfolios`, `student_reports`) dengan integritas Foreign Key (`RESTRICT` / `SET NULL`) serta kolom JSON terstruktur (`guardians`, `comments`, `scores`, `snapshot`).
 - **Frontend & Styling:** Blade Templates (18 halaman), Vanilla JavaScript modular, [Tailwind CSS v4](https://tailwindcss.com/), CSS Design Tokens (*Telkom Crimson + Warm Porcelain*), dan [Vite 8](https://vite.dev/).
 - **Tipografi:** Kombinasi font **Bricolage Grotesque** (display) dan **Figtree** (UI/body).
-- **Pengujian Otomatis:** [PHPUnit ^12.5](https://phpunit.de/) — **12/12 Feature Tests lulus (171 assertions)** mencakup autentikasi, lockout, RBAC lintas peran, verifikasi ketat, komentar, rapor, dan delete guard.
+- **Pengujian Otomatis:** [PHPUnit ^12.5](https://phpunit.de/) — **18/18 Feature Tests lulus (217 assertions)** mencakup autentikasi, lockout, RBAC lintas peran, verifikasi ketat, komentar, rapor, delete guard, dan uji regresi.
 
 ---
 
@@ -89,7 +89,8 @@ Proyek ini menggunakan *stack* web *client–server* modern yang teruji otomatis
  ┃ ┗ 📂 Support              # DigitScope (Isolasi data per peran, kelas & wali)
  ┣ 📂 database
  ┃ ┣ 📂 migrations           # Skema 6 Data Store (core & academic tables)
- ┃ ┗ 📂 seeders              # DatabaseSeeder data awal sekolah & sampel
+ ┃ ┣ 📂 seeders              # DatabaseSeeder data awal sekolah & sampel
+ ┃ ┗ 📜 digit_tk_6ds.sql     # File export database MySQL/MariaDB siap import
  ┣ 📂 public
  ┃ ┣ 📂 assets               # Logo Telkom Schools, ilustrasi hero & foto gerbang TK
  ┃ ┣ 📂 css                  # Design tokens (tokens.css), layout, komponen & print A4
@@ -99,7 +100,7 @@ Proyek ini menggunakan *stack* web *client–server* modern yang teruji otomatis
  ┣ 📂 routes
  ┃ ┗ 📜 web.php              # Definisi rute halaman & 41 endpoint JSON API
  ┣ 📂 tests
- ┃ ┗ 📂 Feature              # DigitWorkflowTest.php (12 skenario end-to-end, 171 assertions)
+ ┃ ┗ 📂 Feature              # DigitWorkflowTest.php (18 skenario end-to-end, 217 assertions)
  ┣ 📜 .env.example           # Template konfigurasi environment & database MySQL
  ┣ 📜 composer.json          # Dependensi PHP/Laravel & script automation
  ┗ 📜 package.json           # Dependensi Tailwind CSS v4 & Vite 8
@@ -109,9 +110,9 @@ Proyek ini menggunakan *stack* web *client–server* modern yang teruji otomatis
 
 ## 🚀 Panduan Instalasi (Development Mode)
 
-Pastikan di perangkat lokal sudah terpasang **PHP >= 8.3**, **Composer**, **MySQL**, dan **Node.js >= 18** (atau gunakan **Laravel Herd**).
+Pastikan di perangkat lokal sudah terpasang **PHP >= 8.3**, **Composer**, dan **MySQL / MariaDB** (bisa menggunakan **XAMPP**, **Laragon**, atau **Laravel Herd**). *(Node.js/Vite bersifat opsional karena seluruh 18 halaman aplikasi sudah menggunakan CSS & JS siap pakai di folder `public/`.)*
 
-1. **Clone repositori pada branch `digit-6ds`:**
+1. **Clone repositori pada branch `digit-6ds`** (atau ekstrak file `.zip` proyek):
    ```bash
    git clone -b digit-6ds https://github.com/qerrald/DIGIT.git digit-6ds
    ```
@@ -121,10 +122,9 @@ Pastikan di perangkat lokal sudah terpasang **PHP >= 8.3**, **Composer**, **MySQ
    cd digit-6ds
    ```
 
-3. **Install dependensi PHP & Frontend:**
+3. **Install dependensi PHP (Laravel):**
    ```bash
    composer install
-   npm install
    ```
 
 4. **Konfigurasi Environment (`.env`) & Generate App Key:**
@@ -142,15 +142,16 @@ Pastikan di perangkat lokal sudah terpasang **PHP >= 8.3**, **Composer**, **MySQ
    DB_PASSWORD=
    ```
 
-5. **Buat database MySQL `digit_tk_6ds`, jalankan migrasi, seeder, dan storage link:**
-   ```bash
-   php artisan migrate --seed
-   php artisan storage:link
-   ```
+5. **Siapkan database MySQL `digit_tk_6ds` & symlink storage:**
+   - Buat database kosong bernama `digit_tk_6ds` di phpMyAdmin / MySQL.
+   - **Import** file `database/digit_tk_6ds.sql` ke database `digit_tk_6ds` *(atau jalankan `php artisan migrate --seed`)*.
+   - Buat symlink penyimpanan foto siswa & portofolio:
+     ```bash
+     php artisan storage:link
+     ```
 
-6. **Build aset frontend & jalankan server lokal:**
+6. **Jalankan server lokal:**
    ```bash
-   npm run build
    php artisan serve
    ```
    Akses aplikasi melalui browser pada [http://127.0.0.1:8000](http://127.0.0.1:8000) (atau `http://digit-6ds.test` jika menggunakan Laravel Herd).
@@ -191,7 +192,7 @@ Proyek ini disusun untuk mata kuliah **Rekayasa Perangkat Lunak (`CBK3FAB3`)** �
 - [x] **Autentikasi Aman & RBAC 4 Peran:** Lockout 3×/15 menit, *Last-Active-Admin Guard*, dan isolasi akses `DigitScope`.
 - [x] **Arsitektur 6 Data Store MySQL:** Integrasi penuh tabel `D1`–`D6` dengan validasi Foreign Key & JSON terstruktur.
 - [x] **Verifikasi Berlapis & Cetak PDF A4:** Alur `draft` → `pending` → `approved` / `revision`, Rapor Semester, dan 6 Laporan Umum.
-- [x] **Pengujian Otomatis PHPUnit:** 12 skenario *Feature Test* (171 assertions) lulus penuh.
+- [x] **Pengujian Otomatis PHPUnit:** 18 skenario *Feature Test* (217 assertions) lulus penuh.
 - [ ] **Notifikasi Real-Time / WhatsApp Gateway:** Pemberitahuan otomatis ke orang tua saat catatan atau rapor anak disetujui.
 - [ ] **Ekspor Rekap Excel (`.xlsx`):** Unduh rekap absensi dan laporan sekolah dalam format spreadsheet.
 - [ ] **Dukungan Multi-Tahun Ajaran & Kenaikan Kelas:** Fitur arsip semester dan migrasi kelas otomatis antar tahun ajaran.

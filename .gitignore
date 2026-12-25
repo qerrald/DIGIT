@@ -28,13 +28,14 @@ Homestead.json
 Homestead.yaml
 Thumbs.db
 
-# Documents, presentations, diagrams & Office lock files
+# Documents, presentations, diagrams, submission archives & Office lock files
 *.docx
 *.doc
 *.pptx
 *.ppt
 *.pdf
 *.drawio
+*.zip
 ~$*
 /docs/
 /AKUN-PENGUJIAN.md
