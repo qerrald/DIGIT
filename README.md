@@ -24,9 +24,10 @@
 3. [Arsitektur & Teknologi](#-arsitektur--teknologi)
 4. [Struktur Folder](#-struktur-folder)
 5. [Panduan Instalasi](#-panduan-instalasi-development-mode)
-6. [Alur Penggunaan Aplikasi (User Flow)](#-alur-penggunaan-aplikasi-user-flow)
-7. [Tim Pengembang](#-tim-pengembang)
-8. [Roadmap](#-roadmap-pengembangan)
+6. [Akun Pengujian (Demo per Role)](#-akun-pengujian-demo-per-role)
+7. [Alur Penggunaan Aplikasi (User Flow)](#-alur-penggunaan-aplikasi-user-flow)
+8. [Tim Pengembang](#-tim-pengembang)
+9. [Roadmap](#-roadmap-pengembangan)
 
 ---
 
@@ -132,6 +133,7 @@ Pastikan di perangkat lokal sudah terpasang **PHP >= 8.3**, **Composer**, dan **
    cp .env.example .env
    php artisan key:generate
    ```
+   *(Di Windows Command Prompt gunakan `copy .env.example .env`. Pastikan `SESSION_DRIVER=file` dan `CACHE_STORE=file` tetap sesuai `.env.example`.)*
    Sesuaikan koneksi MySQL pada file `.env`:
    ```env
    DB_CONNECTION=mysql
@@ -160,6 +162,21 @@ Pastikan di perangkat lokal sudah terpasang **PHP >= 8.3**, **Composer**, dan **
    ```bash
    php artisan test
    ```
+
+---
+
+## 🔑 Akun Pengujian (Demo per Role)
+
+Setelah meng-import `database/digit_tk_6ds.sql` (atau menjalankan `php artisan migrate --seed`), akun berikut langsung aktif dan dapat digunakan untuk menguji seluruh 4 peran:
+
+| Peran (Role) | Nama | Username | Password | Catatan |
+| :--- | :--- | :--- | :--- | :--- |
+| **Admin Sekolah** | Budi Santoso | `budi.santoso` | `admin123` | Kelola akun, persetujuan pendaftar, & data induk siswa |
+| **Guru Kelas** | Bu Rina Wulandari | `rina.wulandari` | `guru123` | Setelah login pertama kali, pilih kelas aktif (`TK A` / `TK B`) di Beranda Guru |
+| **Orang Tua / Wali** | Ibu Sari Dewi | `sari.dewi` | `ortu123` | Terhubung dengan siswa Aisyah Putri (`TK A`) |
+| **Kepala Sekolah** | Ibu Hj. Maria Kusuma | `maria.kusuma` | `kepsek123` | Verifikasi perkembangan, portofolio, rapor, & cetak laporan umum |
+
+> **Tips uji Registrasi Mandiri Orang Tua (`/daftar`):** Gunakan data siswa aktif yang belum terhubung wali, misalnya **Bima Pratama** (`NIS`: `1002`, `Tanggal Lahir`: `2020-07-02`, Kelas `TK A`) atau **Citra Lestari** (`NIS`: `1003`, `Tanggal Lahir`: `2019-11-21`, Kelas `TK B`), lalu setujui akun pendaftarnya melalui akun **Admin**.
 
 ---
 
